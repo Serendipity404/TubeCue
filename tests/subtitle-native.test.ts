@@ -58,6 +58,14 @@ it("restores the request handler on cancellation without overriding manual selec
   await expect(promise).rejects.toThrow();
   expect(p.getOption?.("captions", "track")).toEqual({ languageCode: "de" });
 });
+it("does not switch tracks again if CC was manually turned off during fallback", async () => {
+  const p = player(), abort = new AbortController();
+  const promise = nativeTimeline(p, "fixture", { languageCode: "fr" }, abort.signal);
+  p.isSubtitlesOn = () => false;
+  abort.abort();
+  await expect(promise).rejects.toThrow();
+  expect(p.setOption).toHaveBeenCalledTimes(1);
+});
 it("deduplicates empty direct responses and asks the native player to reload the active track", async () => {
   const p = player(),
     abort = new AbortController();

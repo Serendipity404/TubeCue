@@ -752,7 +752,7 @@ onBeforeUnmount(() => {
           <p v-if="ui.tab === '画质与格式'" class="status-note" role="status">
             {{
               ui.qualityStatus ||
-              t("画质取决于视频实际提供的格式；编码与帧率选项需刷新页面。")
+              t("选择 1080p 时优先使用可播放的 1080p Premium（增强码率）。编码与帧率选项需刷新页面。")
             }}
           </p>
           <div class="card-grid">

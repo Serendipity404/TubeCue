@@ -12,6 +12,13 @@ export interface CaptionTrack {
   translationLanguage?: { languageCode: string };
   textTrack?: TextTrack;
 }
+interface QualityData {
+  quality: string;
+  qualityLabel: string;
+  formatId?: string | number;
+  isPlayable: boolean;
+  paygatedQualityDetails?: { endpoint?: unknown };
+}
 export interface Player extends HTMLElement {
   getPlayerResponse?: () => {
     videoDetails?: { videoId?: string; isLive?: boolean };
@@ -22,6 +29,7 @@ export interface Player extends HTMLElement {
       };
     };
   };
+  getOptions?: () => string[];
   getOption?: (module: string, key: string) => unknown;
   setOption?: (module: string, key: string, value: unknown) => void;
   isSubtitlesOn?: () => boolean;
@@ -31,9 +39,13 @@ export interface Player extends HTMLElement {
   setPlaybackRate?: (n: number) => void;
   getAvailablePlaybackRates?: () => number[];
   getAvailableQualityLevels?: () => string[];
+  getAvailableQualityData?: () => QualityData[];
+  getAvailableQualityDataAndMessaging?: () => { qualityData?: QualityData[] };
   getPlaybackQuality?: () => string;
-  setPlaybackQualityRange?: (min: string, max?: string) => void;
-  setPlaybackQuality?: (q: string) => void;
+  getPlaybackQualityLabel?: () => string;
+  getPreferredQuality?: () => string;
+  setPlaybackQualityRange?: (min: string, max?: string, formatId?: string | number) => void;
+  setPlaybackQuality?: (q: string, formatId?: string | number) => void;
   getVideoData?: () => { video_id?: string };
   pauseVideo?: () => void;
   stopVideo?: () => void;
@@ -139,7 +151,31 @@ function waitForQuality(signal: AbortSignal, ms: number, media?: HTMLVideoElemen
   });
 }
 
-function setQuality(p: Player, quality: string, mobile: boolean) {
+const premiumLabel = /premium|enhanced bitrate|增强码率|增強碼率|高ビットレート/i;
+
+function playablePremium(p: Player) {
+  try {
+    const data = p.getAvailableQualityData?.() ?? p.getAvailableQualityDataAndMessaging?.()?.qualityData;
+    // The same list includes upgrade offers. Only the player's playable formats are eligible.
+    return data?.find((item) => item.quality === "hd1080" && item.isPlayable === true &&
+      !item.paygatedQualityDetails?.endpoint &&
+      (premiumLabel.test(item.qualityLabel) || ["356", "721"].includes(String(item.formatId))));
+  } catch {
+    return undefined;
+  }
+}
+
+function setQuality(p: Player, quality: string, mobile: boolean, premium?: QualityData) {
+  // Both variants use hd1080. Keep YouTube's format ID when it exposes both.
+  if (premium?.formatId) {
+    try {
+      if (p.setPlaybackQualityRange) p.setPlaybackQualityRange(quality, quality, premium.formatId);
+      else p.setPlaybackQuality?.(quality, premium.formatId);
+      return !!(p.setPlaybackQualityRange || p.setPlaybackQuality);
+    } catch {
+      // Older players may only accept a resolution.
+    }
+  }
   if (mobile && p.setPlaybackQualityRange) {
     p.setPlaybackQualityRange(quality, quality);
     return true;
@@ -149,7 +185,19 @@ function setQuality(p: Player, quality: string, mobile: boolean) {
   return !!(p.setPlaybackQualityRange || p.setPlaybackQuality);
 }
 
-async function nativeMobileQuality(p: Player, quality: string, current: () => boolean, signal: AbortSignal) {
+function selectQualityOption(items: NodeListOf<HTMLElement>, quality: string, premium?: QualityData) {
+  const target = qualityLabel(quality);
+  const option = [...items].find((item) => {
+    const label = item.innerText || item.textContent;
+    if (!target.test(label) || item.matches(':disabled, [aria-disabled="true"]')) return false;
+    if (premium) return !!premium.qualityLabel && premiumLabel.test(label) &&
+      label.toLowerCase().includes(premium.qualityLabel.toLowerCase());
+    return !premiumLabel.test(label) && !item.querySelector(".ytp-premium-label");
+  });
+  option?.click();
+}
+
+async function nativeMobileQuality(p: Player, quality: string, current: () => boolean, signal: AbortSignal, premium?: QualityData) {
   const root = p.closest("#player-container-id");
   const button = root?.querySelector<HTMLButtonElement>(".player-settings-icon");
   const settingsSheet = () => document.querySelector("player-settings-menu")?.closest("bottom-sheet-container");
@@ -166,17 +214,39 @@ async function nativeMobileQuality(p: Player, quality: string, current: () => bo
     row.click();
     await waitForQuality(signal, 150);
     if (!current()) return;
-    const target = qualityLabel(quality);
-    [...(sheet?.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]') ?? [])]
-      .find((item) => target.test(item.innerText) && !/premium/i.test(item.innerText))
-      ?.click();
+    if (sheet) selectQualityOption(sheet.querySelectorAll('button[role="menuitem"]'), quality, premium);
   } finally {
     if (sheet?.isConnected && settingsSheet() === sheet)
       sheet.querySelector<HTMLButtonElement>(".close-button,.ytWebScrimHiddenButton")?.click();
   }
 }
 
-async function nativeQuality(p: Player, quality: string, current: () => boolean, signal: AbortSignal) {
+// When Auto is already streaming the requested resolution, YouTube can skip
+// the quality-change event and leave Auto checked in its cached settings menu.
+function syncFixedQualityMenu(p: Player, quality: string, premium?: QualityData) {
+  const menu = p.querySelector<HTMLElement>(".ytp-settings-menu");
+  if (menu?.style.display !== "none" || !p.querySelector('.ytp-settings-button[aria-expanded="false"]')) return;
+  const auto = qualityLabel("auto");
+  const content = [...menu.querySelectorAll(".ytp-menuitem-content")].find((item) => {
+    const resolution = item.querySelector(".ytp-menu-label-secondary");
+    return /\d+p/i.test(resolution?.textContent ?? "") ||
+      (auto.test(item.textContent) && /\d+p/i.test(item.textContent)) ||
+      (premium && /^1080p/i.test(item.textContent.trim()) && !premiumLabel.test(item.textContent));
+  });
+  const row = content?.closest<HTMLElement>(".ytp-menuitem[aria-haspopup=true]");
+  if (!row) return;
+
+  row.click();
+  const panel = menu.querySelector(".ytp-quality-menu");
+  if (!panel) return;
+  try {
+    selectQualityOption(panel.querySelectorAll(".ytp-menuitem"), quality, premium);
+  } finally {
+    if (panel.isConnected) panel.querySelector<HTMLButtonElement>(".ytp-panel-back-button")?.click();
+  }
+}
+
+async function nativeQuality(p: Player, quality: string, current: () => boolean, signal: AbortSignal, premium?: QualityData) {
   const button = p.querySelector<HTMLButtonElement>(".ytp-settings-button");
   if (!button || button.getAttribute("aria-expanded") === "true") return;
   button.click();
@@ -190,10 +260,7 @@ async function nativeQuality(p: Player, quality: string, current: () => boolean,
     row.click();
     await waitForQuality(signal, 80);
     if (!current()) return;
-    const target = qualityLabel(quality);
-    [...p.querySelectorAll<HTMLElement>(".ytp-menuitem")]
-      .find((el) => target.test(el.innerText) && !/premium/i.test(el.innerText))
-      ?.click();
+    selectQualityOption(p.querySelectorAll(".ytp-menuitem"), quality, premium);
   } finally {
     if (button.isConnected && button.getAttribute("aria-expanded") === "true") button.click();
   }
@@ -296,8 +363,11 @@ export async function applyQuality(force?: string, source: "automatic" | "manual
 
     const chosen = chooseQuality(preferred, available);
     const expectedHeight = qualityHeights[chosen];
+    const fixedDesktop = !mobile && chosen !== "auto";
     const preferredChanged = appliedEarly && chosen !== preferred;
-    if (!appliedEarly || preferredChanged) setQuality(p, chosen, mobile);
+    const preferPremium = preferred === "hd1080" && chosen === preferred;
+    let premium = preferPremium ? playablePremium(p) : undefined;
+    if (!appliedEarly || preferredChanged || premium) setQuality(p, chosen, mobile, premium);
     statusText.quality = () => t("正在切换至 {quality}", { quality: chosen });
 
     // YouTube can publish the quality list before replacing its initial media
@@ -313,22 +383,40 @@ export async function applyQuality(force?: string, source: "automatic" | "manual
       if (!media) return;
       if (targetCanAcceptQuality()) {
         const actual = p.getPlaybackQuality?.();
+        const selection = fixedDesktop ? p.getPreferredQuality?.() : undefined;
         const hasExpectedHeight = !expectedHeight || media.videoHeight === expectedHeight;
         if (chosen === "auto" || (media.readyState >= 2 && actual === chosen &&
-          expectedHeight && hasExpectedHeight)) {
-          statusText.quality = () => t("当前画质：{quality}", { quality: chosen });
+          expectedHeight && hasExpectedHeight && selection !== "auto")) {
+          if (!selection || selection === chosen) {
+            // The initial source may have missing format details or lose its selection.
+            if (preferPremium && (!premium || canCorrect)) {
+              premium = playablePremium(p);
+              if (premium && p.getPlaybackQualityLabel?.() !== premium.qualityLabel)
+                setQuality(p, chosen, mobile, premium);
+            }
+            if (fixedDesktop) syncFixedQualityMenu(p, chosen, premium);
+          }
+          // A format switch can leave both the resolution and videoHeight unchanged.
+          let label = premium && p.getPlaybackQualityLabel?.();
+          while (label && !premiumLabel.test(label) && Date.now() < fallbackAt) {
+            await waitForQuality(signal, 500);
+            if (!current() || !targetCanAcceptQuality() || p.getPlaybackQuality?.() !== chosen) return;
+            label = p.getPlaybackQualityLabel?.();
+          }
+          const confirmed = label && premiumLabel.test(label) ? label : chosen;
+          statusText.quality = () => t("当前画质：{quality}", { quality: confirmed });
           if (force)
             notify(ui.qualityStatus, "success", ui.open ? "settings" : "toolbar");
           return;
         }
-        if (canCorrect && media.readyState >= 1 && (actual !== chosen || !hasExpectedHeight)) {
+        if (canCorrect && media.readyState >= 1 && (actual !== chosen || !hasExpectedHeight || selection === "auto")) {
           canCorrect = false;
-          setQuality(p, chosen, mobile);
+          setQuality(p, chosen, mobile, premium);
         }
         if (canOpenMenu && Date.now() >= fallbackAt && actual !== chosen) {
           canOpenMenu = false;
           const fallback = mobile ? nativeMobileQuality : nativeQuality;
-          await fallback(p, chosen, current, signal);
+          await fallback(p, chosen, current, signal, premium);
         }
       }
       const remaining = confirmUntil - Date.now();

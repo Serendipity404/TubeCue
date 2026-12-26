@@ -116,7 +116,7 @@ export async function nativeTimeline(
         !now.translationLanguage) &&
       (!same || !enabled)
     ) {
-      if (enabled && previous?.languageCode)
+      if (enabled && previous?.languageCode && p.isSubtitlesOn())
         p.setOption("captions", "track", previous);
       else if (!enabled && p.isSubtitlesOn()) p.toggleSubtitles?.();
     }

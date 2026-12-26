@@ -8,7 +8,7 @@ import {
   layoutStyle,
 } from "../subtitle-style";
 import { computed, ref, watch, nextTick } from "vue";
-import { subtitles as st, seekSubtitle } from "../subtitles";
+import { customMode, subtitles as st, seekSubtitle } from "../subtitles";
 import { download } from "../actions";
 import { video, identity } from "../player";
 import { align, clock, parseFile, serialize, maxBytes } from "../subtitle-data";
@@ -185,7 +185,7 @@ function save(format: "srt" | "txt") {
         {{ t(st.demand || st.rows.length ? "重新读取" : "读取字幕") }}
       </button>
       <button
-        v-if="s.subMode === '原生'"
+        v-if="s.subMode === '原生' && !customMode()"
         @click="
           s.subEnabled = true;
           s.subMode = '自定义';
@@ -234,10 +234,10 @@ function save(format: "srt" | "txt") {
       <button @click="offset(0)">{{ t("归零") }}</button>
     </div>
     <p
-      v-if="st.offset || st.primary || st.secondary || s.subDual"
+      v-if="s.subEnabled && (st.offset || st.primary || st.secondary || s.subDual || s.subTranslate)"
       class="field-hint"
     >
-      {{ t("双语、外挂或偏移会使用自定义显示。切回原生前请关闭双语、移除文件并归零偏移。") }}
+      {{ t("要恢复原生字幕，请选择「原生」，关闭双语和自动翻译，移除外挂字幕并归零偏移。") }}
     </p>
     <p v-if="error" role="alert">{{ t(error) }}</p>
     <template v-if="st.rows.length">

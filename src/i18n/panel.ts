@@ -13,10 +13,10 @@ export const panelMessages = {
   "播放倍速预设": ["Playback speed presets", "播放速度預設值", "再生速度のプリセット"],
   "当前倍速": ["Current playback speed", "目前播放速度", "現在の再生速度"],
   "常用预设": ["Presets", "常用預設值", "プリセット"],
-  "画质取决于视频实际提供的格式；编码与帧率选项需刷新页面。": [
-    "Available quality depends on the video. Reload the page to apply codec and frame rate changes.",
-    "可用畫質取決於影片提供的格式。變更編碼與影格速率後，請重新整理頁面。",
-    "選べる画質は動画の形式によって異なります。コーデックとフレームレートの変更は再読み込み後に反映されます。",
+  "选择 1080p 时优先使用可播放的 1080p Premium（增强码率）。编码与帧率选项需刷新页面。": [
+    "Selecting 1080p prefers 1080p Premium (enhanced bitrate) when available. Reload the page to apply codec and frame rate changes.",
+    "選擇 1080p 時優先使用可播放的 1080p Premium（高位元率）。變更編碼與影格速率後，請重新整理頁面。",
+    "1080p を選ぶと、利用できる場合は 1080p Premium（高ビットレート）を優先します。コーデックとフレームレートの変更は再読み込み後に反映されます。",
   ],
   "直播优先跟随原生聊天；隐藏或未加载聊天时使用站点轮询，可能有数秒延迟。直播回看不做时间同步；原生画中画和独立 Shorts 页暂不支持。": [
     "Live streams use YouTube chat when visible. If chat is hidden or hasn’t loaded, the script checks for messages every few seconds. Replays aren’t synced to playback. Scrolling comments are unavailable in native picture-in-picture and on standalone Shorts pages.",

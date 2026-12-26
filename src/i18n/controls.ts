@@ -131,10 +131,15 @@ export const controlMessages = {
     "關閉後，YouTube 會照常顯示字幕。你仍可查看字幕清單及下載字幕。",
     "オフにすると YouTube 標準の字幕表示になります。字幕の一覧表示とダウンロードは引き続き利用できます。",
   ],
-  "双语、外挂或非零偏移自动使用自定义模式。位置和宽度需要自定义模式。": [
-    "Bilingual subtitles, external subtitles, or a nonzero time offset automatically switch on custom mode. This mode is required to adjust position and width.",
-    "使用雙語字幕、外掛字幕或將時間偏移量設為非零值時，會自動切換至自訂模式。調整位置和寬度需要使用自訂模式。",
-    "二言語字幕や外部字幕を使う場合、または表示タイミングをずらす場合は、自動でカスタムモードに切り替わります。位置と幅の調整にもこのモードが必要です。",
+  "双语、自动翻译、外挂字幕或非零偏移会自动启用自定义显示。位置和宽度需要自定义显示。": [
+    "Bilingual subtitles, auto-translation, local files and timing offsets automatically enable custom display. Use it to adjust position and width.",
+    "雙語、自動翻譯、外掛字幕或非零偏移會自動啟用自訂顯示。調整位置和寬度需要自訂顯示。",
+    "2言語表示、自動翻訳、外部字幕、表示タイミングの補正を使うと、自動でカスタム表示に切り替わります。位置と幅の調整にもカスタム表示が必要です。",
+  ],
+  "想让每个有字幕的视频都自动显示字幕，请选「自动开启」。手动关闭 CC 只影响当前视频。": [
+    "Choose “Turn on automatically” to show captions whenever available. Turning CC off then applies only to the current video.",
+    "想讓每部有字幕的影片都自動顯示字幕，請選「自動開啟」。手動關閉 CC 只會影響目前的影片。",
+    "字幕がある動画で毎回字幕を表示するには「自動でオン」を選びます。手動で CC をオフにしても、次の動画では再びオンになります。",
   ],
   "优先使用已有目标语言字幕，否则尝试 YouTube 翻译。": [
     "Use existing subtitles in the target language when available. Otherwise, try YouTube’s automatic translation.",

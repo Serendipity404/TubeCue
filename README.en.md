@@ -29,20 +29,22 @@ Open **Settings → Personalization → Subtitles** and turn on **Enable enhance
 | Goal | How to do it |
 | --- | --- |
 | Style each language | Expand **Original subtitle style** and **Translated subtitle style**. Preview fonts, colors, backgrounds, outlines, shadows and spacing, or start with one of four presets. |
-| Move the captions | Select **Custom** to adjust position, margins, alignment and width. Bilingual mode, local files and nonzero offsets automatically use the custom renderer. |
+| Move the captions | Select **Custom** to adjust position, margins, alignment and width. Bilingual mode, auto-translation, local files and nonzero offsets automatically use the custom renderer. |
 | Find a phrase | Select **Load subtitles**, search and click a line to seek. The list and downloads work even when subtitle enhancements are off. |
 | Fix timing | Move captions in 0.1-second steps or enter milliseconds. Positive values delay captions. Select **Reset offset** to return to zero. |
 | Load a local file | Use a UTF-8 SRT or WebVTT file as either track. Each file can contain up to 30,000 cues and 5 MB of data. Files stay on your device. Changing videos clears the files and offset. |
 | Save subtitles | Export the original, translation or both as SRT or TXT. Search filters don't trim the export. SRT keeps the original timing unless you select **Apply offset**. |
 
-**Availability.** The script prefers existing tracks and uses YouTube's automatic translation when available. If YouTube returns an empty response, the script may briefly switch the player's caption track to load it. The original stays visible if translation fails. Live streams support live CC or local files. System fullscreen falls back to native CC when overlays are unavailable.
+**While subtitles load**　On recorded videos, bilingual mode and auto-translation hide YouTube’s word-by-word captions. You may see a brief gap before the first full cue appears. If the original arrives first, the translation joins it in bilingual mode or replaces it in translation-only mode. If the translation arrives first, it appears immediately.
+
+**Availability**　TubeCue prefers existing tracks and uses YouTube’s automatic translation when available. If YouTube returns an empty response, the script may briefly switch the player’s caption track to load it. The original stays visible if translation fails. If neither track loads, TubeCue restores YouTube CC. Live streams support live CC or local files. System fullscreen falls back to native CC when overlays are unavailable.
 
 ## Other features
 
 | Feature | What you can do |
 | --- | --- |
 | Playback and volume | Set default speed, volume and adjustment steps. Loop a whole video or a section. Manual volume changes last for the current video. |
-| Quality and formats | Set separate preferences for videos, playlists, embeds, pop-outs and fullscreen. Codec and frame-rate restrictions take effect after a reload and may reduce available resolutions. |
+| Quality and formats | Set separate preferences for videos, playlists, embeds, pop-outs and fullscreen. Selecting 1080p prefers 1080p Premium (enhanced bitrate) when available for your account and video. Otherwise, TubeCue uses standard 1080p or a lower available resolution. Codec and frame-rate restrictions take effect after a reload and may reduce available resolutions. |
 | Scrolling comments | Turn on **Enable scrolling comments** to cycle through up to 100 top-level comments or show incoming live chat. Adjust size, opacity, speed, density and placement. Regular comments aren't tied to timestamps. |
 | Mini player and navigation | Keep a draggable player in view while scrolling, pop the video out into a separate window, or open video links in a new foreground tab. |
 | Appearance and toolbar | Reorder and position buttons, choose a dark or custom theme, add CSS and hide page elements. |
@@ -60,7 +62,7 @@ Open **Settings → Personalization → Subtitles** and turn on **Enable enhance
 ## Troubleshooting
 
 - **Empty subtitle list?** Check that the video has CC, wait for ads to finish and select **Reload subtitles**. If the timeline is unavailable, try a local file.
-- **Want native CC back?** Turn off bilingual mode, remove local files, reset the offset and select **YouTube default**, or disable subtitle enhancements altogether.
+- **Want native CC back?** Turn off bilingual mode and auto-translation, remove local files, reset the offset and select **YouTube default**, or disable subtitle enhancements altogether.
 - **Actions firing twice?** Temporarily disable other scripts or extensions that control the same feature and reload. Open **Backup & diagnostics** for runtime details.
 
 ## Local development

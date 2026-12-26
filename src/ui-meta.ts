@@ -311,7 +311,8 @@ export function cardsFor(tab: string, fields: Field[]) {
 }
 export const fieldHints: Record<string, string> = {
   subEnabled:'关闭时保留 YouTube 原有显示。列表和下载仍可使用。',
-  subMode:'双语、外挂或非零偏移自动使用自定义模式。位置和宽度需要自定义模式。',
+  subMode:'双语、自动翻译、外挂字幕或非零偏移会自动启用自定义显示。位置和宽度需要自定义显示。',
+  subPolicy:'想让每个有字幕的视频都自动显示字幕，请选「自动开启」。手动关闭 CC 只影响当前视频。',
   subTranslate:'优先使用已有目标语言字幕，否则尝试 YouTube 翻译。',
   danmakuEnabled:
     "普通视频读取最多 100 条主评论循环展示，不与画面时间绑定；直播只显示开启后的新聊天。",

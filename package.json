@@ -1,6 +1,6 @@
 {
   "name": "tubecue",
-  "version": "1.3.2",
+  "version": "1.4.0",
   "description": "YouTube 播放器增强用户脚本，支持双语字幕、字幕样式与下载、评论与直播弹幕、倍速、画质、循环、小窗和主题。",
   "private": true,
   "scripts": {

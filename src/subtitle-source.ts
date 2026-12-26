@@ -43,7 +43,7 @@ export function catalog(p: Player, v: HTMLVideoElement, id: string) {
   if (!response?.captions && initial?.videoDetails?.videoId === id)
     response = initial;
   if (response?.videoDetails?.videoId && response.videoDetails.videoId !== id)
-    return { tracks: [], targets: [], live: false };
+    return { tracks: [], targets: [], live: false, pending: true };
   const list = response?.captions?.playerCaptionsTracklistRenderer;
   let tracks = Array.isArray(list?.captionTracks)
     ? list.captionTracks.filter((t) => typeof t?.languageCode === "string")
@@ -69,6 +69,8 @@ export function catalog(p: Player, v: HTMLVideoElement, id: string) {
       ? list.translationLanguages.map((t) => t.languageCode)
       : undefined,
     live: !!response?.videoDetails?.isLive,
+    // Video metadata can arrive before the caption catalog.
+    pending: !tracks.length && !Array.isArray(list?.captionTracks),
   };
 }
 export type Catalog = ReturnType<typeof catalog>;
@@ -98,6 +100,15 @@ export function choose(data: Catalog, p: Player, s: Settings) {
         : undefined);
   return { primary, translation, current };
 }
+export function captionsReady(p: Player) {
+  // The player can expose its track catalog before it accepts CC commands.
+  try {
+    const modules = p.getOptions?.();
+    return !Array.isArray(modules) || modules.includes("captions");
+  } catch {
+    return false;
+  }
+}
 export function ccButton(p: Player) {
   return p.querySelector<HTMLElement>(".ytp-subtitles-button[aria-pressed]");
 }
@@ -114,7 +125,10 @@ export function ccVisible(p: Player) {
 }
 // Requests and credentials stay on YouTube. A source instance belongs to one video.
 export class SubtitleSource {
-  private cache = new Map<string, Promise<Cue[]>>();
+  private cache = new Map<
+    string,
+    { request: Promise<Cue[]>; canSelect: () => boolean }
+  >();
   private queue = Promise.resolve();
   selecting = false;
   constructor(
@@ -122,7 +136,11 @@ export class SubtitleSource {
     private player: Player,
     private id: string,
   ) {}
-  read(track: CaptionTrack): Promise<Cue[]> {
+  read(
+    track: CaptionTrack,
+    playerReady?: Promise<boolean>,
+    canSelect = () => true,
+  ): Promise<Cue[]> {
     if (track.textTrack) return this.readBrowser(track.textTrack);
     const target = track.translationLanguage?.languageCode;
     const key = JSON.stringify([
@@ -132,17 +150,15 @@ export class SubtitleSource {
       target,
       track.baseUrl,
     ]);
-    let request = this.cache.get(key);
-    if (!request) {
-      request = this.fetchTrack(track.baseUrl, target)
+    let entry = this.cache.get(key);
+    if (!entry) {
+      const request = this.fetchTrack(track.baseUrl, target)
         .catch(async (err) => {
-          if (
-            this.signal.aborted ||
-            !this.player.isSubtitlesOn ||
-            !this.player.setOption
-          )
-            throw err;
           const operation = this.queue.then(async () => {
+            // Direct requests can start early. Only the fallback switches player tracks.
+            if (playerReady && !(await playerReady)) throw err;
+            this.signal.throwIfAborted();
+            if (!entry?.canSelect() || !captionsReady(this.player)) throw err;
             this.selecting = true;
             try {
               return await nativeTimeline(
@@ -165,9 +181,13 @@ export class SubtitleSource {
           this.cache.delete(key);
           throw err;
         });
-      this.cache.set(key, request);
+      entry = { request, canSelect };
+      this.cache.set(key, entry);
+    } else {
+      // A newer load may still need this in-flight request.
+      entry.canSelect = canSelect;
     }
-    return request;
+    return entry.request;
   }
   private async readBrowser(t: TextTrack) {
     const disabled = t.mode === "disabled";
@@ -207,7 +227,16 @@ export class SubtitleSource {
   }
 }
 // Called only on initialization or a deliberate preference change.
-export function applyNative(p: Player, data: Catalog, s: Settings) {
+export function applyNative(
+  p: Player,
+  data: Catalog,
+  s: Settings,
+  { primary, translation }: ReturnType<typeof choose>,
+  retryEnable = false,
+) {
+  // Only live captions need YouTube to display the translation itself. On VOD
+  // keep the source track active across retries and changes of target language.
+  const nativeTranslation = data.live && s.subTranslate && !s.subDual;
   if (
     s.subPolicy === "跟随 YouTube" &&
     s.subLanguage === "跟随 YouTube" &&
@@ -218,8 +247,7 @@ export function applyNative(p: Player, data: Catalog, s: Settings) {
     enable = s.subPolicy === "自动开启",
     disable = s.subPolicy === "自动关闭";
   if (!disable && !data.tracks.length) return false;
-  const { primary, translation } = choose(data, p, s);
-  const track = s.subTranslate && !s.subDual ? translation || primary : primary;
+  const track = nativeTranslation ? translation || primary : primary;
   if (disable) {
     for (const t of data.tracks)
       if (t.textTrack?.mode === "showing") t.textTrack.mode = "disabled";
@@ -231,8 +259,13 @@ export function applyNative(p: Player, data: Catalog, s: Settings) {
     return on !== undefined || !!p.setOption || data.tracks.length > 0;
   }
   if (enable && on === false) {
-    if (p.toggleSubtitles) p.toggleSubtitles();
-    else ccButton(p)?.click();
+    // If the API ignored the command, try the same control the viewer uses.
+    const button = ccButton(p);
+    if (retryEnable && button) {
+      if (button.getAttribute("aria-pressed") === "false" &&
+          !button.matches(':disabled,[aria-disabled="true"]')) button.click();
+    } else if (p.toggleSubtitles) p.toggleSubtitles();
+    else button?.click();
   }
   if (
     (enable ||
@@ -240,7 +273,7 @@ export function applyNative(p: Player, data: Catalog, s: Settings) {
       data.tracks.some((t) => t.textTrack?.mode === "showing")) &&
     track &&
     (s.subLanguage !== "跟随 YouTube" ||
-      s.subTranslate ||
+      nativeTranslation ||
       on === undefined ||
       track.textTrack)
   ) {
